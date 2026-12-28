@@ -1622,3 +1622,9 @@ footer {
 .road,.road.four,.road.three{grid-template-columns:minmax(0,1fr)}.road li{padding:8px 0 8px 56px;min-height:44px}.road li::after{display:none}}
 @media(max-width:640px){.ind-grid,.tiles,.why,.guide{grid-template-columns:minmax(0,1fr)}.panel,.builder form,.result{padding:18px}}
 @media(prefers-reduced-motion:reduce){.js .road li::after{transform:none}.js .reveal .ico path{stroke-dashoffset:0}}
+
+.hero .stage{position:relative}
+.hero .stage canvas{transition:opacity .45s}
+.hero .stage.solid canvas{opacity:0}
+.hero .stage .sharp{position:absolute;left:5%;top:50%;width:90%;height:auto;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .45s}
+.hero .stage .sharp.show{opacity:1}

@@ -173,82 +173,66 @@ $$('.pixels').forEach((box) => {
   }
 });
 
-/* Signature: Logo pixel-assembly canvas hero with file:// fallback */
+/* Signature: the logo assembles from blocks, then resolves into the sharp vector mark.
+   Hovering breaks it into blocks again. */
 const cv = $('#assemble');
 if (cv) {
-  const img = new Image();
-  img.src = cv.dataset.src;
-  const fallback = () => {
-    img.className = 'float';
-    img.alt = 'Guharctech pixel emblem';
-    img.width = 480;
-    img.height = 422;
-    cv.replaceWith(img);
-  };
-  img.onerror = fallback;
-  img.onload = () => {
-    if (calm) return fallback();
+  const stage = cv.parentElement;
+  const sharp = new Image();
+  sharp.src = cv.dataset.src;
+  sharp.alt = '';
+  sharp.className = 'sharp';
+  const still = () => { sharp.classList.add('show'); cv.remove(); };
+  stage.append(sharp);
+  sharp.onload = () => {
+    if (calm) return still();
     const S = 480;
-    const G = 4;
+    const G = 5;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const ctx = cv.getContext('2d');
+    const ratio = sharp.naturalHeight / sharp.naturalWidth;
+    const w = S * 0.9;
+    const h = w * ratio;
     cv.width = cv.height = S;
-    const k = Math.min((S * 0.9) / img.width, (S * 0.9) / img.height);
-    const w = img.width * k;
-    const h = img.height * k;
-    ctx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    ctx.drawImage(sharp, (S - w) / 2, (S - h) / 2, w, h);
     let d;
-    try {
-      d = ctx.getImageData(0, 0, S, S).data;
-    } catch {
-      return fallback();
-    }
+    try { d = ctx.getImageData(0, 0, S, S).data; } catch { return still(); }
+    cv.width = cv.height = S * dpr;
+    ctx.scale(dpr, dpr);
     const pts = [];
     for (let y = 0; y < S; y += G) {
       for (let x = 0; x < S; x += G) {
         const i = ((y + 2) * S + x + 2) * 4;
-        if (d[i + 3] > 128) {
-          pts.push({
-            tx: x,
-            ty: y,
-            x: Math.random() * S,
-            y: Math.random() * S,
-            c: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`,
-            e: 0.035 + Math.random() * 0.05
-          });
-        }
+        if (d[i + 3] > 128) pts.push({ tx: x, ty: y, x: Math.random() * S, y: Math.random() * S, c: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, e: 0.05 + Math.random() * 0.06 });
       }
     }
-    let mx = -999;
-    let my = -999;
-    let on = true;
-    cv.addEventListener('pointermove', (e) => {
-      const r = cv.getBoundingClientRect();
-      mx = ((e.clientX - r.left) * S) / r.width;
-      my = ((e.clientY - r.top) * S) / r.height;
-    }, { passive: true });
-    cv.addEventListener('pointerleave', () => { mx = my = -999; });
-    new IntersectionObserver(([e]) => {
-      const was = on;
-      on = e.isIntersecting;
-      if (on && !was) draw();
-    }).observe(cv);
-    function draw() {
+    let mx = -999, my = -999, frame = 0, idleAt = performance.now() + 1700;
+    const draw = () => {
       ctx.clearRect(0, 0, S, S);
       for (const p of pts) {
-        const dx = p.x - mx;
-        const dy = p.y - my;
-        const q = Math.hypot(dx, dy);
-        if (q < 55 && q > 0) {
-          p.x += (dx / q) * 6;
-          p.y += (dy / q) * 6;
-        }
+        const dx = p.x - mx, dy = p.y - my, q = Math.hypot(dx, dy);
+        if (q < 60 && q > 0) { p.x += (dx / q) * 7; p.y += (dy / q) * 7; }
         p.x += (p.tx - p.x) * p.e;
         p.y += (p.ty - p.y) * p.e;
         ctx.fillStyle = p.c;
-        ctx.fillRect(p.x, p.y, G + 0.6, G + 0.6);
+        ctx.fillRect(p.x, p.y, G + 0.5, G + 0.5);
       }
-      if (on) requestAnimationFrame(draw);
-    }
+      if (mx === -999 && performance.now() > idleAt) {
+        stage.classList.add('solid');
+        sharp.classList.add('show');
+        frame = 0;
+      } else frame = requestAnimationFrame(draw);
+    };
+    const wake = () => { stage.classList.remove('solid'); sharp.classList.remove('show'); if (!frame) frame = requestAnimationFrame(draw); };
+    stage.addEventListener('pointermove', (e) => {
+      const r = cv.getBoundingClientRect();
+      mx = ((e.clientX - r.left) * S) / r.width;
+      my = ((e.clientY - r.top) * S) / r.height;
+      wake();
+    }, { passive: true });
+    const leave = () => { mx = my = -999; idleAt = performance.now() + 900; };
+    stage.addEventListener('pointerleave', leave);
+    stage.addEventListener('pointercancel', leave);
     draw();
   };
 }
